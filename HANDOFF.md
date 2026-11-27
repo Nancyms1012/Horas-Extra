@@ -88,8 +88,33 @@ Tarifa base por hora = **salario mensual / 240**.
 | Tipo de día (`day_type`) | Cálculo |
 |---|---|
 | `normal` (día laboral) | Solo las horas extra (después de la hora de salida configurada) a **×1.5** |
-| `off-day` (día libre / no laboral) | **Todas** las horas trabajadas a **×2** |
-| `holiday-work` (feriado en día laboral) | Horas normales a **×2** + horas extra a **×3** |
+| `off-day` (día libre, no está en los días laborales) | **Todas** las horas trabajadas a **×1.5** |
+| `holiday-work` (feriado de CR, cualquier día de la semana) | Horas normales a **×2** + horas extra a **×3** |
+
+> **Historial de la regla:** el día libre estuvo en ×2 y se corrigió a **×1.5** (confirmado
+> por la usuaria). Si en algún lugar aparece ×2 para día libre, está desactualizado.
+
+### Tipo de día automático
+El tipo de día se **sugiere solo** según la fecha, el horario configurado y los feriados
+de Costa Rica (`getAutoDayType()` en `app.js`):
+1. Si la fecha está en `CR_HOLIDAYS` → `holiday-work`.
+2. Si no, y el día de la semana NO está en los días laborales configurados → `off-day`.
+3. Si no → `normal`.
+
+Ejemplo con horario martes a sábado: el lunes es día libre (×1.5), salvo que ese lunes sea
+feriado (ej. lunes 31 ago 2026), que entonces es feriado (×2 / ×3). Ella puede cambiar el
+tipo a mano; en el modal se vuelve a sugerir al cambiar la fecha. Los registros viejos NO
+se reclasifican solos.
+
+### Feriados de Costa Rica (`CR_HOLIDAYS`, al inicio de `app.js`)
+- **2026:** lista oficial MTSS, cada feriado en su fecha natural (sin traslado a lunes):
+  1 ene, 2 y 3 abr (Jueves/Viernes Santo), 11 abr, 1 may, 25 jul, 2 ago, 15 ago, 31 ago,
+  15 sep, 1 dic, 25 dic.
+- **2027:** fechas naturales, **sin verificar con fuente oficial**. Confirmar cuando se
+  publique el calendario por si se traslada algún feriado a lunes.
+- Según el MTSS, 3 feriados de 2026 son de *pago no obligatorio* (2 ago, 31 ago, 1 dic).
+  La app los trata igual que el resto (decisión de la usuaria para el 31 ago). Si el 1 dic
+  debe pagarse como día normal, hay que sacarlo de la lista.
 
 Notas:
 - La hora de entrada normalmente es la del horario configurado. En Inicio, al elegir un
@@ -97,6 +122,9 @@ Notas:
   diferente (ej. un feriado que se trabajó con otro horario). El modal de agregar/editar
   también permite fijar hora de entrada.
 - El check out en Inicio usa la hora actual del dispositivo.
+- Al abrir la app se **recalculan** el monto de cada registro (`recalcEntries`) y los
+  totales de cada quincena cerrada (`recalcClosedPeriods`) con las fórmulas vigentes, y se
+  guardan en la BD los que cambien. Por eso un cambio de fórmula corrige el historial.
 
 ---
 
@@ -109,6 +137,10 @@ Notas:
 - **Cierre manual:** botón "Cerrar Quincena" en la pestaña Historial.
 - Las quincenas cerradas quedan en un historial con total de horas, monto y días, y la
   fecha de pago, para comparar contra el pago recibido.
+- **Desglose separado:** el resumen de la quincena y cada quincena cerrada muestran por
+  separado las horas/monto de *extra día normal* y de *feriado / día libre*
+  (`sumEntriesByType()`). Columnas en `period_cuts`: `normal_minutes`, `normal_amount`,
+  `holiday_minutes`, `holiday_amount`.
 
 ### Vistas del historial
 Filtros disponibles: quincena actual, esta semana, este mes, todos.
@@ -122,11 +154,28 @@ Filtros disponibles: quincena actual, esta semana, este mes, todos.
   usando componentes de fecha LOCAL (`getFullYear/getMonth/getDate`). Ver `getToday()`,
   `getTodayLocal()` y `formatISODate()` en `app.js`.
 - **Caché del Service Worker:** el SW usa estrategia *network-first*. Cuando se hace un
-  cambio importante, subir la versión de `CACHE_NAME` en `sw.js` (va por `v3`) para forzar
+  cambio importante, subir la versión de `CACHE_NAME` en `sw.js` (va por `v8`) para forzar
   que los dispositivos descarguen la versión nueva. Si un usuario ve una versión vieja,
   debe cerrar del todo la app y volver a abrirla.
 - **Deploy:** siempre por `npx wrangler@4.120.1 deploy` + `git push`. No depender de la
   build de Git del dashboard de Cloudflare.
+- **Problemas conocidos del sandbox al desplegar:**
+  - `npx: command not found` → anteponer `source /root/.nvm/nvm.sh &&`.
+  - Wrangler falla al escribir su log (`/root/.config/.wrangler` es de solo lectura) →
+    usar `mkdir -p /tmp/wrangler-config && export XDG_CONFIG_HOME=/tmp/wrangler-config`.
+  - Si la salida del deploy sale vacía, **verificar en producción** con `curl` al
+    `sw.js` / `app.js` (revisar `CACHE_NAME` y una función nueva) antes de darlo por hecho.
+  - A veces el repo local da `fatal: bad object HEAD` (el workspace se reinicia). Se
+    repara clonando limpio y copiando el `.git`:
+    `git clone https://github.com/Nancyms1012/Horas-Extra.git /tmp/x && rm -rf .git && cp -r /tmp/x/.git .`
+    Los archivos de trabajo no se pierden.
+- **Seguridad:** el token de API de Cloudflare NO se guarda en el repo ni en la memoria.
+  Se pegó en un chat durante la configuración inicial; conviene **revocarlo y crear uno
+  nuevo** (Cloudflare → My Profile → API Tokens) y pasarlo solo al momento de desplegar.
+- **Tipo de día vs `is_holiday`:** `is_holiday` es `true` tanto para feriado como para día
+  libre, así que NO sirve para distinguirlos. Usar siempre `day_type`. (Un bug anterior
+  reclasificaba días libres como feriados por usar `is_holiday` de respaldo;
+  `inferDayType()` lo evita.)
 - Los registros guardados con datos incorrectos (p. ej. fechas viejas por el bug de zona
   horaria) se corrigen editándolos (✏️) o borrándolos en el Historial; la app no los
   reajusta retroactivamente.
@@ -136,4 +185,20 @@ Filtros disponibles: quincena actual, esta semana, este mes, todos.
 ## 7. Ideas / pendientes
 
 - Ícono propio de la app (se conversó pero quedó pendiente de definir estilo y colores).
+  Los PNG actuales en `public/icons/` son marcadores de posición.
 - Ajustes de colores/branding (pendiente de decisión de la usuaria).
+- Se probó cambiar el título a "XTERRA COSTA RICA" sin íconos y con los botones debajo, y
+  la usuaria pidió **revertirlo** (fue un error de ella). Hoy sigue "⏱️ Horas Extra".
+- Verificar los feriados de 2027 cuando se publique el calendario oficial.
+- Decidir si el 1 dic (feriado de pago no obligatorio) se paga como feriado.
+- Opcional: reclasificar el historial viejo con la regla automática de tipo de día.
+- Opcional: botón "¿Olvidaste tu contraseña?" (hoy se resetea desde Supabase →
+  Authentication → Users).
+
+## 8. Preferencias de la usuaria
+
+- Interfaz y respuestas en **español**.
+- Quien usa la app es la hija de Nancy; Nancy pide y valida los cambios.
+- No puede instalar software en su equipo de trabajo: todo se despliega por git push /
+  paneles web / CLI desde el sandbox.
+- Cuando algo se ve viejo, casi siempre es caché del Service Worker.
