@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Horas Extra</title>
+  <defs>
+    <clipPath id="face"><circle cx="256" cy="256" r="186"/></clipPath>
+    <clipPath id="badge"><circle cx="392" cy="392" r="104"/></clipPath>
+  </defs>
+
+  <!-- Aro exterior -->
+  <circle cx="256" cy="256" r="238" fill="#6e6e6e" stroke="#000" stroke-width="20"/>
+
+  <!-- Cara del reloj con brillo -->
+  <circle cx="256" cy="256" r="186" fill="#efefef" stroke="#000" stroke-width="14"/>
+  <circle cx="220" cy="236" r="150" fill="#ffffff" clip-path="url(#face)"/>
+
+  <!-- Marcas de las 12, 9 y 3 -->
+  <line x1="256" y1="98" x2="256" y2="128" stroke="#000" stroke-width="14"/>
+  <line x1="98" y1="256" x2="128" y2="256" stroke="#000" stroke-width="14"/>
+  <line x1="384" y1="256" x2="414" y2="256" stroke="#000" stroke-width="14"/>
+
+  <!-- Manecilla de la hora (hacia abajo a la izquierda) -->
+  <g transform="translate(256 256) rotate(227)">
+    <polygon points="0,-148 40,-106 20,-106 20,0 -20,0 -20,-106 -40,-106"
+             fill="#4c70b8" stroke="#000" stroke-width="10" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Minutero (hacia arriba) -->
+  <g transform="translate(256 256)">
+    <polygon points="0,-112 38,-72 19,-72 19,0 -19,0 -19,-72 -38,-72"
+             fill="#4c70b8" stroke="#000" stroke-width="10" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Centro -->
+  <circle cx="256" cy="256" r="36" fill="#f7b53b" stroke="#000" stroke-width="10"/>
+
+  <!-- Insignia OT -->
+  <circle cx="392" cy="392" r="104" fill="#7ea5d8"/>
+  <circle cx="376" cy="376" r="92" fill="#97bfe8" clip-path="url(#badge)"/>
+  <circle cx="392" cy="392" r="104" fill="none" stroke="#000" stroke-width="20"/>
+  <rect x="337" y="357" width="46" height="70" rx="12" fill="none" stroke="#000" stroke-width="14"/>
+  <line x1="397" y1="364" x2="452" y2="364" stroke="#000" stroke-width="14"/>
+  <line x1="424.500" y1="364" x2="424.500" y2="428" stroke="#000" stroke-width="14"/>
+</svg>

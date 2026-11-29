@@ -1108,3 +1108,18 @@ body {
     color: var(--text-light);
     margin-top: 6px;
 }
+
+/* ============ Logo ============ */
+.auth-logo {
+    display: block;
+    width: 96px;
+    height: 96px;
+    margin: 0 auto 12px;
+}
+
+.header-logo {
+    width: 32px;
+    height: 32px;
+    vertical-align: middle;
+    margin-right: 6px;
+}

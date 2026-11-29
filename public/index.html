@@ -7,8 +7,9 @@
     <meta name="description" content="Registra y calcula tus horas extra trabajadas">
     <meta name="theme-color" content="#4f46e5">
     <link rel="manifest" href="manifest.json">
-    <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-    <link rel="apple-touch-icon" href="icons/icon-192.png">
+    <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <link rel="stylesheet" href="styles.css">
@@ -19,7 +20,8 @@
         <section id="auth-screen" class="auth-screen">
             <div class="auth-card">
                 <div class="auth-header">
-                    <h1>⏱️ Control de Horas Extra</h1>
+                    <img class="auth-logo" src="icons/icon.svg" alt="Logo Horas Extra" width="96" height="96">
+                    <h1>Control de Horas Extra</h1>
                     <p>Inicia sesión para sincronizar tus datos en la nube</p>
                 </div>
                 <div id="auth-form-container">
@@ -54,7 +56,7 @@
         <section id="app-main" style="display:none;">
             <!-- Header -->
             <header class="app-header">
-                <h1>⏱️ Horas Extra</h1>
+                <h1><img class="header-logo" src="icons/icon.svg" alt="" width="32" height="32"> Horas Extra</h1>
                 <div class="header-right">
                     <span id="user-email" class="user-email"></span>
                     <button id="btn-logout" class="btn-icon" title="Cerrar sesión">🚪</button>
