@@ -24,7 +24,7 @@ mkdir -p /tmp/wrangler-config && export XDG_CONFIG_HOME=/tmp/wrangler-config
 export CLOUDFLARE_API_TOKEN="<pedirlo a Nancy, no guardarlo>"
 npx wrangler@4.120.1 deploy && git push origin main
 ```
-- Al cambiar `public/`, subir `CACHE_NAME` en `public/sw.js` (hoy `v8`).
+- Al cambiar `public/`, subir `CACHE_NAME` en `public/sw.js` (hoy `v9`).
 - Verificar con `curl` a `https://overtime.raceclubhub.com/app.js` que el cambio llegó.
 - Si git dice `bad object HEAD`: clonar limpio y copiar `.git` (ver HANDOFF §6).
 - Cambios de columnas en Supabase requieren que Nancy corra el `ALTER TABLE` en el SQL

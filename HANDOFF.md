@@ -154,7 +154,7 @@ Filtros disponibles: quincena actual, esta semana, este mes, todos.
   usando componentes de fecha LOCAL (`getFullYear/getMonth/getDate`). Ver `getToday()`,
   `getTodayLocal()` y `formatISODate()` en `app.js`.
 - **Caché del Service Worker:** el SW usa estrategia *network-first*. Cuando se hace un
-  cambio importante, subir la versión de `CACHE_NAME` en `sw.js` (va por `v8`) para forzar
+  cambio importante, subir la versión de `CACHE_NAME` en `sw.js` (va por `v9`) para forzar
   que los dispositivos descarguen la versión nueva. Si un usuario ve una versión vieja,
   debe cerrar del todo la app y volver a abrirla.
 - **Deploy:** siempre por `npx wrangler@4.120.1 deploy` + `git push`. No depender de la
@@ -184,8 +184,12 @@ Filtros disponibles: quincena actual, esta semana, este mes, todos.
 
 ## 7. Ideas / pendientes
 
-- Ícono propio de la app (se conversó pero quedó pendiente de definir estilo y colores).
-  Los PNG actuales en `public/icons/` son marcadores de posición.
+- ~~Ícono propio de la app~~ **Hecho (SW v9):** reloj con insignia "OT", redibujado como SVG
+  a partir de la imagen que envió Nancy. Fuente: `public/icons/icon.svg`. Los PNG
+  (`icon-192`, `icon-512`, `icon-maskable-512`, `apple-touch-icon`, `favicon-32`) se
+  generan desde ese SVG con `sharp` (instalarlo en una carpeta temporal; no está en el
+  repo). Aparece en el login, el encabezado, el favicon y al instalar la app.
+  Si el ícono salió de Flaticon, su licencia gratuita pide atribución al autor.
 - Ajustes de colores/branding (pendiente de decisión de la usuaria).
 - Se probó cambiar el título a "XTERRA COSTA RICA" sin íconos y con los botones debajo, y
   la usuaria pidió **revertirlo** (fue un error de ella). Hoy sigue "⏱️ Horas Extra".
