@@ -26,6 +26,9 @@
         todayEntry: null,
         entries: [],
         cuts: [],
+        salaryHistory: [],
+        historyColumnsOk: true,
+        payRules: { normalOT: 1.5, holidayNormal: 1, holidayExtra: 3, dayOff: 1 },
         currentPeriodStart: getTodayLocal()
     };
 
@@ -164,92 +167,106 @@
 
 
     // ---- Overtime Calculation ----
-    // Rates:
-    //   Sencilla = salary / 240
-    //   Tiempo y medio = (salary / 240) * 1.5
-    //   Doble = (salary / 240) * 2
+    // Valor de la hora sencilla = salario mensual / 240.
+    // El salario y el horario se toman del HISTORIAL vigente en la fecha de cada registro
+    // (state.salaryHistory), de modo que cambiar el salario hoy NO modifica los dias anteriores.
     //
-    // Holiday logic:
-    //   8 normal hours at simple rate (salary/240)
-    //   + any extra hours at double rate (salary/240 * 2)
-    
-    function getHourlyRate() {
-        return (state.settings.salary || 0) / 240;
+    // Factores de pago (state.payRules, editables en Ajustes). Valores iniciales segun el MTSS para
+    // salario mensual/quincenal (el dia feriado o de descanso ya esta incluido en el salario, por eso
+    // al trabajarlo solo se agrega un salario sencillo mas):
+    //   normalOT       dia normal: horas extra .................. x1.5
+    //   holidayNormal  feriado: horas dentro de la jornada ...... x1   (salario sencillo adicional)
+    //   holidayExtra   feriado: horas extra ..................... x3
+    //   dayOff         dia libre / descanso: todas las horas ..... x1
+    const DEFAULT_PAY_RULES = { normalOT: 1.5, holidayNormal: 1, holidayExtra: 3, dayOff: 1 };
+
+    // Salario y horario que regian en una fecha dada
+    function settingsFor(dateStr) {
+        const h = state.salaryHistory;
+        if (!h || h.length === 0) {
+            return { salary: state.settings.salary, workStart: state.settings.workStart, workEnd: state.settings.workEnd };
+        }
+        let sel = h[0];
+        for (const x of h) { if (x.from <= dateStr) sel = x; else break; }
+        return sel;
     }
 
-    function calculateOvertimeMinutes(checkOut, workEnd) {
-        const checkOutMin = timeToMinutes(checkOut);
-        const workEndMin = timeToMinutes(workEnd);
-        return Math.max(0, checkOutMin - workEndMin);
+    function getHourlyRate(dateStr) {
+        const s = dateStr ? settingsFor(dateStr) : state.settings;
+        return (parseFloat(s.salary) || 0) / 240;
+    }
+
+    function fmtFactor(f) {
+        return String(Math.round(f * 100) / 100).replace('.', ',');
     }
 
     // dayType: 'normal' | 'holiday-work' | 'off-day'
-    // normal: extras after workEnd at x1.5
-    // holiday-work: normal hours at x2 + extras at x3
-    // off-day: all hours worked at x1.5
-    function calculateEntryAmount(dayType, checkIn, checkOut) {
-        const baseRate = getHourlyRate();
+    function getEntryBreakdown(dayType, checkIn, checkOut, dateStr) {
+        const date = dateStr || getToday();
+        const cfg = settingsFor(date);
+        const rules = state.payRules;
+        const baseRate = getHourlyRate(date);
         const checkInMin = timeToMinutes(checkIn);
         const checkOutMin = timeToMinutes(checkOut);
-        const workEndMin = timeToMinutes(state.settings.workEnd);
+        const workEndMin = timeToMinutes(cfg.workEnd);
         const totalWorkedMinutes = Math.max(0, checkOutMin - checkInMin);
         const overtimeMinutes = Math.max(0, checkOutMin - workEndMin);
 
         if (dayType === 'off-day') {
-            // Day off: ALL hours at x1.5
-            return (totalWorkedMinutes / 60) * (baseRate * 1.5);
-        } else if (dayType === 'holiday-work') {
-            // Holiday on work day: normal hours at x2 + extras at x3
-            const normalMinutes = totalWorkedMinutes - overtimeMinutes;
-            const normalAmount = (normalMinutes / 60) * (baseRate * 2);
-            const extraAmount = (overtimeMinutes / 60) * (baseRate * 3);
-            return normalAmount + extraAmount;
-        } else {
-            // Normal day: only overtime at x1.5
-            return (overtimeMinutes / 60) * (baseRate * 1.5);
-        }
-    }
-
-    function getEntryBreakdown(dayType, checkIn, checkOut) {
-        const baseRate = getHourlyRate();
-        const checkInMin = timeToMinutes(checkIn);
-        const checkOutMin = timeToMinutes(checkOut);
-        const workEndMin = timeToMinutes(state.settings.workEnd);
-        const totalWorkedMinutes = Math.max(0, checkOutMin - checkInMin);
-        const overtimeMinutes = Math.max(0, checkOutMin - workEndMin);
-
-        if (dayType === 'off-day') {
-            const amount = (totalWorkedMinutes / 60) * (baseRate * 1.5);
+            const rate = baseRate * rules.dayOff;
+            const amount = (totalWorkedMinutes / 60) * rate;
             return {
                 lines: [
-                    `${formatHours(totalWorkedMinutes)} trabajadas × ${formatMoney(baseRate * 1.5)}/h (×1.5) = ${formatMoney(amount)}`
+                    `${formatHours(totalWorkedMinutes)} trabajadas × ${formatMoney(rate)}/h (×${fmtFactor(rules.dayOff)}) = ${formatMoney(amount)}`
                 ],
                 total: amount,
                 overtimeMinutes: totalWorkedMinutes
             };
         } else if (dayType === 'holiday-work') {
-            const normalMinutes = totalWorkedMinutes - overtimeMinutes;
-            const normalAmount = (normalMinutes / 60) * (baseRate * 2);
-            const extraAmount = (overtimeMinutes / 60) * (baseRate * 3);
+            // Las horas posteriores a la hora de salida son extra; el resto, horas normales del feriado
+            const extraMinutes = Math.min(totalWorkedMinutes, overtimeMinutes);
+            const normalMinutes = totalWorkedMinutes - extraMinutes;
+            const normalAmount = (normalMinutes / 60) * (baseRate * rules.holidayNormal);
+            const extraAmount = (extraMinutes / 60) * (baseRate * rules.holidayExtra);
             return {
                 lines: [
-                    `${formatHours(normalMinutes)} normales × ${formatMoney(baseRate * 2)}/h (×2) = ${formatMoney(normalAmount)}`,
-                    overtimeMinutes > 0 ? `${formatHours(overtimeMinutes)} extra × ${formatMoney(baseRate * 3)}/h (×3) = ${formatMoney(extraAmount)}` : null
+                    `${formatHours(normalMinutes)} normales × ${formatMoney(baseRate * rules.holidayNormal)}/h (×${fmtFactor(rules.holidayNormal)}) = ${formatMoney(normalAmount)}`,
+                    extraMinutes > 0 ? `${formatHours(extraMinutes)} extra × ${formatMoney(baseRate * rules.holidayExtra)}/h (×${fmtFactor(rules.holidayExtra)}) = ${formatMoney(extraAmount)}` : null
                 ].filter(Boolean),
                 total: normalAmount + extraAmount,
                 overtimeMinutes: totalWorkedMinutes
             };
         } else {
-            const rate = baseRate * 1.5;
+            const rate = baseRate * rules.normalOT;
             const amount = (overtimeMinutes / 60) * rate;
             return {
                 lines: [
-                    overtimeMinutes > 0 ? `${formatHours(overtimeMinutes)} × ${formatMoney(rate)}/h (×1.5) = ${formatMoney(amount)}` : 'Sin horas extra'
+                    overtimeMinutes > 0 ? `${formatHours(overtimeMinutes)} × ${formatMoney(rate)}/h (×${fmtFactor(rules.normalOT)}) = ${formatMoney(amount)}` : 'Sin horas extra'
                 ],
                 total: amount,
                 overtimeMinutes
             };
         }
+    }
+
+    // Historial de salario/horario: lista ordenada por fecha de inicio
+    function normalizeHistory(raw) {
+        if (!Array.isArray(raw)) return [];
+        return raw
+            .filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(x.from))
+            .map(x => ({ from: x.from, salary: parseFloat(x.salary) || 0, workStart: x.workStart || '06:00', workEnd: x.workEnd || '15:00' }))
+            .sort((a, b) => a.from.localeCompare(b.from));
+    }
+
+    function normalizeRules(raw) {
+        const r = { ...DEFAULT_PAY_RULES };
+        if (raw && typeof raw === 'object') {
+            for (const k of Object.keys(DEFAULT_PAY_RULES)) {
+                const v = parseFloat(raw[k]);
+                if (isFinite(v) && v >= 0 && v <= 10) r[k] = v;
+            }
+        }
+        return r;
     }
 
 
@@ -327,6 +344,7 @@
             .from('user_settings').select('*')
             .eq('user_id', state.user.id).single();
 
+        let persistHistory = false;
         if (settings) {
             state.settings = {
                 workStart: settings.work_start || '06:00',
@@ -335,6 +353,21 @@
                 salary: parseFloat(settings.salary) || 0,
                 currency: settings.currency || '$'
             };
+            state.historyColumnsOk = 'salary_history' in settings;
+            state.payRules = normalizeRules(settings.pay_rules);
+            state.salaryHistory = normalizeHistory(settings.salary_history);
+            if (state.salaryHistory.length === 0) {
+                // Primera vez con historial: todo lo anterior queda con el salario y horario actuales.
+                // (Si antes hubo otro salario, se corrige en Ajustes > Historial de salario.)
+                state.salaryHistory = [{ from: '2000-01-01', salary: state.settings.salary, workStart: state.settings.workStart, workEnd: state.settings.workEnd }];
+                // Solo se guarda si la base ya tiene la columna (si no, la clave no viene en la fila)
+                persistHistory = 'salary_history' in settings;
+            } else {
+                const vigente = settingsFor(getToday());
+                state.settings.salary = vigente.salary;
+                state.settings.workStart = vigente.workStart;
+                state.settings.workEnd = vigente.workEnd;
+            }
         }
 
         const { data: entries } = await supabase
@@ -351,6 +384,8 @@
             overtimeMinutes: e.overtime_minutes,
             amount: parseFloat(e.amount)
         }));
+
+        if (persistHistory) await saveSettings(true);
 
         // Recalculate each entry's amount with the current formulas and persist
         // any that changed (e.g. day-off entries saved under the old x2 rate)
@@ -448,16 +483,24 @@
         state.cuts.sort((a, b) => (b.periodStart || '').localeCompare(a.periodStart || ''));
     }
 
-    async function saveSettings() {
+    async function saveSettings(silent) {
         if (!state.user) return;
-        const { error } = await supabase.from('user_settings').upsert({
+        const fila = {
             user_id: state.user.id,
             work_start: state.settings.workStart, work_end: state.settings.workEnd,
             work_days: state.settings.workDays, salary: state.settings.salary,
-            currency: state.settings.currency, updated_at: new Date().toISOString()
-        }, { onConflict: 'user_id' });
+            currency: state.settings.currency, updated_at: new Date().toISOString(),
+            salary_history: state.salaryHistory, pay_rules: state.payRules
+        };
+        let { error } = await supabase.from('user_settings').upsert(fila, { onConflict: 'user_id' });
+        if (error && error.code === '42703') {
+            // La base todavia no tiene las columnas nuevas: se guarda lo basico para no perder el cambio
+            delete fila.salary_history; delete fila.pay_rules;
+            ({ error } = await supabase.from('user_settings').upsert(fila, { onConflict: 'user_id' }));
+            if (!error) { showToast('Guardado, pero falta actualizar la base de datos (historial de salario).'); return; }
+        }
         if (error) { console.error('Error saving settings:', error); showToast('Error al guardar'); }
-        else { showToast('Configuración guardada ☁️'); }
+        else if (!silent) { showToast('Configuración guardada ☁'); }
     }
 
     // Recupera el tipo de día. Si day_type existe en la BD, se usa directamente.
@@ -469,17 +512,11 @@
 
         // day_type vacío pero is_holiday=true: puede ser 'off-day' o 'holiday-work'.
         // Reproducimos ambos cálculos con los datos guardados y comparamos con el monto.
-        const baseRate = getHourlyRate();
-        const checkInMin = timeToMinutes(e.check_in || state.settings.workStart);
-        const checkOutMin = timeToMinutes(e.check_out || state.settings.workEnd);
-        const workEndMin = timeToMinutes(state.settings.workEnd);
-        const totalWorkedMinutes = Math.max(0, checkOutMin - checkInMin);
-        const overtimeMinutes = Math.max(0, checkOutMin - workEndMin);
-
-        const offDayAmount = (totalWorkedMinutes / 60) * (baseRate * 1.5);
-        const normalMin = totalWorkedMinutes - overtimeMinutes;
-        const holidayAmount = (normalMin / 60) * (baseRate * 2) + (overtimeMinutes / 60) * (baseRate * 3);
-
+        const cfg = settingsFor(e.date);
+        const ci = e.check_in || cfg.workStart;
+        const co = e.check_out || cfg.workEnd;
+        const offDayAmount = getEntryBreakdown('off-day', ci, co, e.date).total;
+        const holidayAmount = getEntryBreakdown('holiday-work', ci, co, e.date).total;
         const saved = parseFloat(e.amount) || 0;
         // Elegimos el tipo cuyo monto se acerca más al guardado.
         return Math.abs(saved - offDayAmount) <= Math.abs(saved - holidayAmount)
@@ -520,7 +557,7 @@
     // BD los que cambiaron (p. ej. días libres guardados con la tarifa antigua ×2).
     async function recalcEntries() {
         for (const e of state.entries) {
-            const breakdown = getEntryBreakdown(e.dayType || 'normal', e.checkIn || state.settings.workStart, e.checkOut);
+            const breakdown = getEntryBreakdown(e.dayType || 'normal', e.checkIn || settingsFor(e.date).workStart, e.checkOut, e.date);
             const newAmount = breakdown.total;
             const newMinutes = breakdown.overtimeMinutes;
             if (Math.abs((e.amount || 0) - newAmount) > 0.001 || (e.overtimeMinutes || 0) !== newMinutes) {
@@ -627,7 +664,7 @@
                 overtimeResult.style.display = 'block';
                 document.getElementById('result-overtime').textContent = formatHours(todayEntry.overtimeMinutes);
                 document.getElementById('result-money').textContent = formatMoney(todayEntry.amount);
-                const breakdown = getEntryBreakdown(todayEntry.dayType || 'normal', todayEntry.checkIn, todayEntry.checkOut);
+                const breakdown = getEntryBreakdown(todayEntry.dayType || 'normal', todayEntry.checkIn, todayEntry.checkOut, todayEntry.date);
                 document.getElementById('result-breakdown').innerHTML = breakdown.lines.map(l => `<p class="breakdown-line">${l}</p>`).join('');
             } else {
                 overtimeResult.style.display = 'none';
@@ -794,7 +831,7 @@
             historyList.innerHTML = '<p class="empty-state">No hay registros en este período</p>';
         } else {
             historyList.innerHTML = entries.map(entry => {
-                const typeLabel = entry.isHoliday ? '🎉 Feriado' : (entry.otMultiplier === 2 ? '×2' : '×1.5');
+                const typeLabel = entry.dayType === 'holiday-work' ? '🎉 Feriado' : (entry.dayType === 'off-day' ? '📅 Día libre' : `×${fmtFactor(state.payRules.normalOT)}`);
                 return `
                 <div class="history-entry ${entry.isHoliday ? 'holiday' : ''}">
                     <div>
@@ -844,11 +881,11 @@
                     </div>
                     <div class="closed-period-breakdown">
                         <div class="breakdown-row">
-                            <span class="breakdown-name">Extra día normal (×1.5)</span>
+                            <span class="breakdown-name">Extra día normal (×${fmtFactor(state.payRules.normalOT)})</span>
                             <span class="breakdown-detail"><strong>${formatHours(cut.normalMinutes || 0)}</strong> · ${formatMoney(cut.normalAmount || 0)}</span>
                         </div>
                         <div class="breakdown-row">
-                            <span class="breakdown-name">Feriado / día libre (×2, ×3)</span>
+                            <span class="breakdown-name">Feriado / día libre (×${fmtFactor(state.payRules.holidayNormal)}, ×${fmtFactor(state.payRules.holidayExtra)}, libre ×${fmtFactor(state.payRules.dayOff)})</span>
                             <span class="breakdown-detail"><strong>${formatHours(cut.holidayMinutes || 0)}</strong> · ${formatMoney(cut.holidayAmount || 0)}</span>
                         </div>
                     </div>
@@ -856,29 +893,88 @@
         } else { closedSection.style.display = 'none'; }
     }
 
+    function updateRatePreview(salary, currency) {
+        const salaryInfo = document.getElementById('salary-info');
+        if (!(salary > 0)) { salaryInfo.style.display = 'none'; return; }
+        salaryInfo.style.display = 'block';
+        const base = salary / 240;
+        const r = readRuleInputs() || state.payRules;
+        const f = (x) => `${currency}${x.toFixed(2)}`;
+        document.getElementById('rate-simple').textContent = f(base);
+        document.getElementById('rate-150').textContent = f(base * r.normalOT);
+        document.getElementById('rate-double').textContent = f(base * r.holidayNormal);
+        document.getElementById('rate-triple').textContent = f(base * r.holidayExtra);
+        document.getElementById('rate-dayoff').textContent = f(base * r.dayOff);
+        document.getElementById('lbl-normal-ot').textContent = fmtFactor(r.normalOT);
+        document.getElementById('lbl-holiday-normal').textContent = fmtFactor(r.holidayNormal);
+        document.getElementById('lbl-holiday-extra').textContent = fmtFactor(r.holidayExtra);
+        document.getElementById('lbl-day-off').textContent = fmtFactor(r.dayOff);
+    }
+
+    // Lee los factores escritos en pantalla; devuelve null si alguno no es valido
+    function readRuleInputs() {
+        const ids = { normalOT: 'rule-normal-ot', holidayNormal: 'rule-holiday-normal', holidayExtra: 'rule-holiday-extra', dayOff: 'rule-day-off' };
+        const out = {};
+        for (const k of Object.keys(ids)) {
+            const v = parseFloat(document.getElementById(ids[k]).value);
+            if (!isFinite(v) || v < 0 || v > 10) return null;
+            out[k] = v;
+        }
+        return out;
+    }
+
+    function renderSalaryHistory() {
+        const box = document.getElementById('salary-history-list');
+        const h = state.salaryHistory;
+        if (!h || h.length === 0) { box.innerHTML = '<p class="help-text">Todavía no hay historial.</p>'; return; }
+        const cur = state.settings.currency || '$';
+        box.innerHTML = h.map((x, i) => `
+            <div class="history-entry" style="align-items:center;">
+                <div>
+                    <div class="entry-date">${x.from === '2000-01-01' ? 'Desde el inicio' : 'Desde ' + formatDate(x.from)}</div>
+                    <div class="entry-details">${cur}${(x.salary || 0).toFixed(2)} · ${formatTime(x.workStart)} a ${formatTime(x.workEnd)}</div>
+                </div>
+                <div class="entry-actions">
+                    ${i > 0 ? `<button class="entry-delete salary-history-del" data-from="${x.from}" title="Quitar este cambio">🗑</button>` : ''}
+                </div>
+            </div>`).join('');
+    }
+
     function renderSettings() {
         document.getElementById('work-start').value = state.settings.workStart;
         document.getElementById('work-end').value = state.settings.workEnd;
         document.getElementById('salary').value = state.settings.salary || '';
         document.getElementById('currency').value = state.settings.currency || '$';
+        const eff = document.getElementById('settings-effective-from');
+        if (!eff.value) eff.value = getToday();
 
         const dayCheckboxes = document.querySelectorAll('.days-grid input[type="checkbox"]');
         dayCheckboxes.forEach(cb => { cb.checked = state.settings.workDays.includes(parseInt(cb.value)); });
 
-        const salaryInfo = document.getElementById('salary-info');
-        if (state.settings.salary > 0) {
-            salaryInfo.style.display = 'block';
-            const base = getHourlyRate();
-            document.getElementById('rate-simple').textContent = formatMoney(base);
-            document.getElementById('rate-150').textContent = formatMoney(base * 1.5);
-            document.getElementById('rate-double').textContent = formatMoney(base * 2);
-            document.getElementById('rate-triple').textContent = formatMoney(base * 3);
-        } else { salaryInfo.style.display = 'none'; }
+        document.getElementById('rule-normal-ot').value = state.payRules.normalOT;
+        document.getElementById('rule-holiday-normal').value = state.payRules.holidayNormal;
+        document.getElementById('rule-holiday-extra').value = state.payRules.holidayExtra;
+        document.getElementById('rule-day-off').value = state.payRules.dayOff;
+
+        updateRatePreview(state.settings.salary, state.settings.currency || '$');
+        renderSalaryHistory();
 
         if (state.user) {
             document.getElementById('user-email').textContent = state.user.email;
             document.getElementById('settings-email').textContent = state.user.email;
         }
+    }
+
+    // Tras cambiar historial o factores: sincroniza lo vigente, guarda y recalcula todo
+    async function applyPayChanges() {
+        const vigente = settingsFor(getToday());
+        state.settings.salary = vigente.salary;
+        state.settings.workStart = vigente.workStart;
+        state.settings.workEnd = vigente.workEnd;
+        await saveSettings();
+        await recalcEntries();
+        await recalcClosedPeriods();
+        renderAll();
     }
 
 
@@ -933,18 +1029,18 @@
         const dayType = document.getElementById('modal-day-type').value;
         const preview = document.getElementById('modal-preview');
 
-        if (!checkin || !checkout || state.settings.salary <= 0) {
+        if (!checkin || !checkout || getHourlyRate(document.getElementById('modal-date').value || getToday()) <= 0) {
             preview.innerHTML = '<p class="help-text">Ingresa horas de entrada y salida para ver el cálculo</p>';
             return;
         }
 
-        const breakdown = getEntryBreakdown(dayType, checkin, checkout);
+        const breakdown = getEntryBreakdown(dayType, checkin, checkout, document.getElementById('modal-date').value || getToday());
 
         let html = '<div class="modal-preview-content">';
         if (dayType === 'off-day') {
-            html += `<p><strong>Día libre:</strong> Todas las horas a ×1.5</p>`;
+            html += `<p><strong>Día libre:</strong> Todas las horas a ×${fmtFactor(state.payRules.dayOff)}</p>`;
         } else if (dayType === 'holiday-work') {
-            html += `<p><strong>Feriado:</strong> Horas normales a ×2 + extras a ×3</p>`;
+            html += `<p><strong>Feriado:</strong> Horas normales a ×${fmtFactor(state.payRules.holidayNormal)} + extras a ×${fmtFactor(state.payRules.holidayExtra)}</p>`;
         }
         breakdown.lines.forEach(l => { html += `<p>${l}</p>`; });
         html += `<p class="preview-total">Total: <strong>${formatMoney(breakdown.total)}</strong></p>`;
@@ -960,7 +1056,7 @@
 
         if (!date || !checkIn || !checkOut) { showToast('Completa todos los campos'); return; }
 
-        const breakdown = getEntryBreakdown(dayType, checkIn, checkOut);
+        const breakdown = getEntryBreakdown(dayType, checkIn, checkOut, date);
 
         const entry = {
             date, checkIn, checkOut, dayType,
@@ -1033,7 +1129,7 @@
             const checkIn = (dayType !== 'normal' && document.getElementById('home-checkin').value) 
                 ? document.getElementById('home-checkin').value 
                 : state.settings.workStart;
-            const breakdown = getEntryBreakdown(dayType, checkIn, checkOutTime);
+            const breakdown = getEntryBreakdown(dayType, checkIn, checkOutTime, getToday());
 
             const entry = {
                 date: getToday(), checkIn, checkOut: checkOutTime,
@@ -1058,30 +1154,62 @@
 
         // Save Settings
         document.getElementById('btn-save-settings').addEventListener('click', async () => {
-            state.settings.workStart = document.getElementById('work-start').value;
-            state.settings.workEnd = document.getElementById('work-end').value;
-            state.settings.salary = parseFloat(document.getElementById('salary').value) || 0;
+            const workStart = document.getElementById('work-start').value || '06:00';
+            const workEnd = document.getElementById('work-end').value || '15:00';
+            const salary = parseFloat(document.getElementById('salary').value) || 0;
+            const desde = document.getElementById('settings-effective-from').value || getToday();
+            const rules = readRuleInputs();
+            if (!rules) { showToast('Revisa los factores de pago: deben ser números entre 0 y 10'); return; }
+
+            // ¿Cambió el salario o el horario respecto a lo vigente en la fecha indicada?
+            const vigenteEnDesde = settingsFor(desde);
+            const hayHistorial = state.salaryHistory.length > 0;
+            const cambio = !hayHistorial || Math.abs((vigenteEnDesde.salary || 0) - salary) > 0.0001
+                || vigenteEnDesde.workStart !== workStart || vigenteEnDesde.workEnd !== workEnd;
+            if (cambio && !state.historyColumnsOk) {
+                showToast('Primero falta ejecutar el SQL de historial de salario en Supabase. No se cambió nada.');
+                return;
+            }
+            if (cambio) {
+                const from = hayHistorial ? desde : '2000-01-01';
+                const nuevo = { from, salary, workStart, workEnd };
+                state.salaryHistory = state.salaryHistory.filter(x => x.from !== from);
+                state.salaryHistory.push(nuevo);
+                state.salaryHistory.sort((a, b) => a.from.localeCompare(b.from));
+                // Lo anterior a la primera fecha usa el primer valor del historial
+                state.salaryHistory[0].from = '2000-01-01';
+            }
+
+            state.payRules = rules;
             state.settings.currency = document.getElementById('currency').value || '$';
             const workDays = [];
             document.querySelectorAll('.days-grid input[type="checkbox"]:checked').forEach(cb => { workDays.push(parseInt(cb.value)); });
             state.settings.workDays = workDays;
-            await saveSettings();
-            renderAll();
+            await applyPayChanges();
         });
 
         // Salary live preview
-        document.getElementById('salary').addEventListener('input', () => {
-            const salary = parseFloat(document.getElementById('salary').value) || 0;
-            const salaryInfo = document.getElementById('salary-info');
-            if (salary > 0) {
-                salaryInfo.style.display = 'block';
-                const base = salary / 240;
-                const currency = document.getElementById('currency').value || '$';
-                document.getElementById('rate-simple').textContent = `${currency}${base.toFixed(2)}`;
-                document.getElementById('rate-150').textContent = `${currency}${(base * 1.5).toFixed(2)}`;
-                document.getElementById('rate-double').textContent = `${currency}${(base * 2).toFixed(2)}`;
-                document.getElementById('rate-triple').textContent = `${currency}${(base * 3).toFixed(2)}`;
-            } else { salaryInfo.style.display = 'none'; }
+        const refreshPreview = () => updateRatePreview(parseFloat(document.getElementById('salary').value) || 0, document.getElementById('currency').value || '$');
+        document.getElementById('salary').addEventListener('input', refreshPreview);
+        document.getElementById('currency').addEventListener('input', refreshPreview);
+        ['rule-normal-ot', 'rule-holiday-normal', 'rule-holiday-extra', 'rule-day-off'].forEach(id => {
+            document.getElementById(id).addEventListener('input', refreshPreview);
+        });
+        document.getElementById('btn-reset-rules').addEventListener('click', () => {
+            document.getElementById('rule-normal-ot').value = DEFAULT_PAY_RULES.normalOT;
+            document.getElementById('rule-holiday-normal').value = DEFAULT_PAY_RULES.holidayNormal;
+            document.getElementById('rule-holiday-extra').value = DEFAULT_PAY_RULES.holidayExtra;
+            document.getElementById('rule-day-off').value = DEFAULT_PAY_RULES.dayOff;
+            refreshPreview();
+        });
+        document.getElementById('salary-history-list').addEventListener('click', async (ev) => {
+            const btn = ev.target.closest('.salary-history-del');
+            if (!btn) return;
+            const from = btn.dataset.from;
+            if (!confirm('¿Quitar este cambio de salario/horario? Los registros de ese período se recalcularán con el salario anterior.')) return;
+            state.salaryHistory = state.salaryHistory.filter(x => x.from !== from);
+            if (state.salaryHistory.length > 0) state.salaryHistory[0].from = '2000-01-01';
+            await applyPayChanges();
         });
 
         // Add entry button

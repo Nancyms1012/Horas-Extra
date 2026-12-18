@@ -90,3 +90,10 @@ ALTER TABLE period_cuts ADD COLUMN IF NOT EXISTS normal_minutes INTEGER DEFAULT 
 ALTER TABLE period_cuts ADD COLUMN IF NOT EXISTS normal_amount DECIMAL(12,2) DEFAULT 0;
 ALTER TABLE period_cuts ADD COLUMN IF NOT EXISTS holiday_minutes INTEGER DEFAULT 0;
 ALTER TABLE period_cuts ADD COLUMN IF NOT EXISTS holiday_amount DECIMAL(12,2) DEFAULT 0;
+
+-- ============================================
+-- Historial de salario/horario y factores de pago (dic 2026)
+-- Ver tambien supabase-migracion-historial-salario.sql
+-- ============================================
+ALTER TABLE user_settings ADD COLUMN IF NOT EXISTS salary_history jsonb;
+ALTER TABLE user_settings ADD COLUMN IF NOT EXISTS pay_rules jsonb;

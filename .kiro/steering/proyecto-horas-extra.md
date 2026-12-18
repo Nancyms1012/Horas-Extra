@@ -9,13 +9,18 @@ Nancy. Frontend estático en `public/` (HTML/CSS/JS sin framework), Supabase par
 (email + contraseña) y datos, Cloudflare Worker con static assets para el hosting.
 
 ## Reglas de cálculo (no cambiar sin confirmar con Nancy)
-- Hora base = salario mensual / 240.
-- Día normal: solo extras (después de la hora de salida) a ×1.5.
-- Día libre (no está en los días laborales): TODAS las horas a ×1.5.
-- Feriado de Costa Rica (cualquier día): horas normales ×2, extras ×3.
-- El tipo de día se sugiere solo con `getAutoDayType()` (feriados en `CR_HOLIDAYS`).
+- Hora base = salario mensual / 240, **con el salario y horario vigentes en la fecha de cada registro**
+  (`user_settings.salary_history`; subir el salario no cambia los días anteriores).
+- Factores editables en Ajustes (`user_settings.pay_rules`), valores iniciales según el MTSS para pago
+  mensual/quincenal: día normal extra ×1.5; feriado horas normales ×1 (un salario sencillo adicional) y
+  extras ×3; día libre todas las horas ×1. Antes eran feriado ×2 y día libre ×1.5. Nancy está comparando
+  contra su planilla para decidir los valores definitivos.
+- El tipo de día se sugiere solo con `getAutoDayType()` (feriados en `CR_HOLIDAYS`, 2026 y 2027 verificados).
 - Quincenas: días 1-15 se pagan el 30; días 16-fin se pagan el 15 del mes siguiente.
 - Usar `day_type`, nunca `is_holiday`, para distinguir feriado de día libre.
+- Pendientes detectados al auditar el cálculo (no corregidos aún): no se descuenta la hora de almuerzo;
+  salidas pasada la medianoche dan 0; no se cuentan extras por entrada anticipada; precisión al minuto;
+  montos brutos (sin CCSS); fecha de pago de febrero (día 30) cae en marzo.
 
 ## Despliegue (siempre verificar en producción)
 ```bash
@@ -24,7 +29,7 @@ mkdir -p /tmp/wrangler-config && export XDG_CONFIG_HOME=/tmp/wrangler-config
 export CLOUDFLARE_API_TOKEN="<pedirlo a Nancy, no guardarlo>"
 npx wrangler@4.120.1 deploy && git push origin main
 ```
-- Al cambiar `public/`, subir `CACHE_NAME` en `public/sw.js` (hoy `v9`).
+- Al cambiar `public/`, subir `CACHE_NAME` en `public/sw.js` (hoy `v10`).
 - Verificar con `curl` a `https://overtime.raceclubhub.com/app.js` que el cambio llegó.
 - Si git dice `bad object HEAD`: clonar limpio y copiar `.git` (ver HANDOFF §6).
 - Cambios de columnas en Supabase requieren que Nancy corra el `ALTER TABLE` en el SQL

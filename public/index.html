@@ -271,12 +271,44 @@
                                     <input type="number" id="salary" class="input" placeholder="0.00" step="0.01">
                                 </div>
                             </div>
+                            <div class="form-group">
+                                <label for="settings-effective-from">Si cambias el salario o el horario, aplica desde:</label>
+                                <input type="date" id="settings-effective-from" class="input">
+                                <p class="help-text">Los registros anteriores a esa fecha conservan el salario y el horario que tenían.</p>
+                            </div>
                             <div class="salary-info" id="salary-info" style="display:none;">
                                 <p>💡 Hora sencilla (salario/240): <strong id="rate-simple">$0.00</strong></p>
-                                <p>💡 Hora extra día normal / día libre (×1.5): <strong id="rate-150">$0.00</strong></p>
-                                <p>💡 Hora normal en feriado (×2): <strong id="rate-double">$0.00</strong></p>
-                                <p>💡 Hora extra en feriado (×3): <strong id="rate-triple">$0.00</strong></p>
+                                <p>💡 Hora extra día normal (×<span id="lbl-normal-ot">1.5</span>): <strong id="rate-150">$0.00</strong></p>
+                                <p>💡 Hora normal en feriado (×<span id="lbl-holiday-normal">1</span>): <strong id="rate-double">$0.00</strong></p>
+                                <p>💡 Hora extra en feriado (×<span id="lbl-holiday-extra">3</span>): <strong id="rate-triple">$0.00</strong></p>
+                                <p>💡 Hora en día libre (×<span id="lbl-day-off">1</span>): <strong id="rate-dayoff">$0.00</strong></p>
                             </div>
+                            <h4 style="margin-top:16px;">🕘 Historial de salario y horario</h4>
+                            <div id="salary-history-list"></div>
+                        </div>
+
+                        <div class="settings-section">
+                            <h3>🧮 Factores de pago</h3>
+                            <p class="help-text">Cuántas veces el valor de la hora sencilla se paga en cada caso. Los valores iniciales siguen lo que indica el MTSS para salario mensual o quincenal. Si los cambias, se recalculan todos los registros y quincenas.</p>
+                            <div class="form-group">
+                                <label for="rule-normal-ot">Hora extra en día normal:</label>
+                                <input type="number" id="rule-normal-ot" class="input" step="0.05" min="0" max="10">
+                            </div>
+                            <div class="form-group">
+                                <label for="rule-holiday-normal">Feriado: horas dentro de la jornada:</label>
+                                <input type="number" id="rule-holiday-normal" class="input" step="0.05" min="0" max="10">
+                                <p class="help-text">Con salario mensual o quincenal el feriado ya está incluido en el salario, así que al trabajarlo se agrega un salario sencillo (×1). Si tu planilla suma el doble completo, pon 2.</p>
+                            </div>
+                            <div class="form-group">
+                                <label for="rule-holiday-extra">Feriado: horas extra:</label>
+                                <input type="number" id="rule-holiday-extra" class="input" step="0.05" min="0" max="10">
+                            </div>
+                            <div class="form-group">
+                                <label for="rule-day-off">Día libre: todas las horas:</label>
+                                <input type="number" id="rule-day-off" class="input" step="0.05" min="0" max="10">
+                                <p class="help-text">Antes estaba en 1,5. Para un día de descanso con salario mensual, el MTSS indica agregar un salario sencillo (×1).</p>
+                            </div>
+                            <button id="btn-reset-rules" class="btn btn-secondary" type="button">↩ Restablecer valores del MTSS</button>
                         </div>
 
                         <div class="settings-section">

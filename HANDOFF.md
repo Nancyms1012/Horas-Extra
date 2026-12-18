@@ -85,14 +85,33 @@ overtime-tracker/
 
 Tarifa base por hora = **salario mensual / 240**.
 
-| Tipo de día (`day_type`) | Cálculo |
-|---|---|
-| `normal` (día laboral) | Solo las horas extra (después de la hora de salida configurada) a **×1.5** |
-| `off-day` (día libre, no está en los días laborales) | **Todas** las horas trabajadas a **×1.5** |
-| `holiday-work` (feriado de CR, cualquier día de la semana) | Horas normales a **×2** + horas extra a **×3** |
+**Desde dic 2026** el cálculo usa (a) el **historial de salario y horario** vigente en la fecha de cada
+registro y (b) **factores de pago editables** en Ajustes (`state.payRules`, guardados en
+`user_settings.pay_rules`). Valores iniciales, según el MTSS para pago mensual/quincenal (el feriado y el
+descanso ya están incluidos en el salario, por eso al trabajarlos se agrega solo un salario sencillo):
 
-> **Historial de la regla:** el día libre estuvo en ×2 y se corrigió a **×1.5** (confirmado
-> por la usuaria). Si en algún lugar aparece ×2 para día libre, está desactualizado.
+| Tipo de día (`day_type`) | Factor inicial | Cálculo |
+|---|---|---|
+| `normal` | `normalOT` = **×1.5** | Solo las horas después de la hora de salida |
+| `holiday-work` (feriado) | `holidayNormal` = **×1** y `holidayExtra` = **×3** | Horas hasta la hora de salida a ×1 + horas después a ×3 |
+| `off-day` (día libre) | `dayOff` = **×1** | Todas las horas trabajadas |
+
+> **Historial de la regla:** feriado normal estuvo en ×2 y día libre en ×2 y luego ×1.5. En dic 2026
+> se cambiaron a ×1 y ×1 siguiendo los comunicados del MTSS
+> (https://www.mtss.go.cr/prensa/comunicados/2026/noviembre/cp_023_2026.html: con pago mensual o
+> quincenal se agrega un salario sencillo para completar el pago doble; la hora extra en feriado vale
+> triple). Quedó editable por si la planilla de Nancy usa otros valores: Ajustes > Factores de pago.
+
+### Historial de salario y horario (`user_settings.salary_history`)
+- Lista `[{from:'AAAA-MM-DD', salary, workStart, workEnd}]` ordenada; la primera fila es `2000-01-01`
+  ("Desde el inicio"). `settingsFor(fecha)` devuelve la fila vigente. Todos los montos usan el salario y la
+  hora de salida de **la fecha del registro**, así que subir el salario NO cambia los días anteriores.
+- En Ajustes, el campo "Si cambias el salario o el horario, aplica desde" define la fecha del cambio.
+- Al abrir la app se siguen recalculando registros y quincenas, pero con el salario de su fecha.
+- Primera vez: todo lo anterior queda con el salario actual. Si antes hubo otro salario, corregirlo
+  guardando ese salario "desde 2000-01-01" (reemplaza la primera fila) y luego el actual con su fecha.
+- Si la base no tiene las columnas (`42703`), la app bloquea cambios de salario/horario con un aviso.
+  SQL: `supabase-migracion-historial-salario.sql` (solo agrega columnas).
 
 ### Tipo de día automático
 El tipo de día se **sugiere solo** según la fecha, el horario configurado y los feriados
@@ -154,7 +173,7 @@ Filtros disponibles: quincena actual, esta semana, este mes, todos.
   usando componentes de fecha LOCAL (`getFullYear/getMonth/getDate`). Ver `getToday()`,
   `getTodayLocal()` y `formatISODate()` en `app.js`.
 - **Caché del Service Worker:** el SW usa estrategia *network-first*. Cuando se hace un
-  cambio importante, subir la versión de `CACHE_NAME` en `sw.js` (va por `v9`) para forzar
+  cambio importante, subir la versión de `CACHE_NAME` en `sw.js` (va por `v10`) para forzar
   que los dispositivos descarguen la versión nueva. Si un usuario ve una versión vieja,
   debe cerrar del todo la app y volver a abrirla.
 - **Deploy:** siempre por `npx wrangler@4.120.1 deploy` + `git push`. No depender de la
