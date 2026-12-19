@@ -39,3 +39,7 @@ npx wrangler@4.120.1 deploy && git push origin main
 - Responder en español, directo y breve.
 - Nancy no puede instalar software; todo por git push / CLI del sandbox.
 - No guardar tokens ni contraseñas en el repo ni en la memoria.
+
+## Estado pendiente (dic 2026)
+- Historial de salario por fecha y factores de pago editables: programado y probado, en GitHub (62c145c) pero SIN publicar ni migrar. Espera que Nancy ejecute el SQL (`supabase-migracion-historial-salario.sql`) en la cuenta de Supabase de su hija y entregue un token de Cloudflare para desplegar. Ver HANDOFF.md, seccion "ESTADO PENDIENTE".
+- La app publicada sigue con las reglas anteriores (feriado x2, dia libre x1.5).
