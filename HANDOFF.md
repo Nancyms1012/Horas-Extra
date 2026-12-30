@@ -226,9 +226,8 @@ Filtros disponibles: quincena actual, esta semana, este mes, todos.
   paneles web / CLI desde el sandbox.
 - Cuando algo se ve viejo, casi siempre es caché del Service Worker.
 
-## ESTADO PENDIENTE (dic 2026): historial de salario y factores de pago NO publicados
-- El codigo esta en GitHub (main, commit 62c145c) pero NO se ha desplegado: la app en produccion sigue con la logica anterior (feriado x2, dia libre x1.5, historial que se recalcula con el salario actual).
-- Para activarlo hacen falta DOS pasos, en espera porque el proyecto de Supabase (hcqykizneteracvmcddc) esta en la cuenta de la hija de Nancy:
-  1. Ejecutar `supabase-migracion-historial-salario.sql` en el SQL Editor de ESA cuenta (solo agrega dos columnas, no toca datos).
-  2. Desplegar con wrangler (pedir a Nancy un token "Edit Cloudflare Workers" en el momento) y verificar con curl que `app.js` tenga `settingsFor` y `sw.js` diga `v10`.
-- Antes de decidir los factores definitivos, Nancy va a comparar contra una quincena real de su planilla (salario, registros y monto pagado, bruto o neto).
+## ESTADO (dic 2026): historial de salario y factores de pago PUBLICADOS
+- SQL `supabase-migracion-historial-salario.sql` corrido por Nancy en el Supabase de la hija (columnas `salary_history` y `pay_rules` en `user_settings`, verificadas).
+- Publicado con wrangler (Service Worker `overtime-tracker-v10`, `settingsFor` y `pay_rules` presentes en producción).
+- El token de Cloudflare usado era temporal (7 días) y debe revocarse; no se guarda en el repo.
+- Pendiente: que Nancy y su hija revisen con un día de prueba el historial de salario y los factores de pago editables. Si el celular sigue mostrando la versión vieja: cerrar la app por completo y reabrir.
