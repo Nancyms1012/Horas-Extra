@@ -231,3 +231,7 @@ Filtros disponibles: quincena actual, esta semana, este mes, todos.
 - Publicado con wrangler (Service Worker `overtime-tracker-v10`, `settingsFor` y `pay_rules` presentes en producción).
 - El token de Cloudflare usado era temporal (7 días) y debe revocarse; no se guarda en el repo.
 - Pendiente: que Nancy y su hija revisen con un día de prueba el historial de salario y los factores de pago editables. Si el celular sigue mostrando la versión vieja: cerrar la app por completo y reabrir.
+
+## Selector de quincenas anteriores (dic 2026, SW v11)
+- Historial -> filtro "Otra quincena..." muestra un segundo selector (`#filter-quincena`) con las quincenas que tienen registros (función `listPayPeriods`), por defecto la anterior a la actual. Solo lee `state.entries`; no toca datos.
+- Estado: código en GitHub; pendiente de publicar con wrangler (necesita token de Cloudflare de Nancy en el momento).

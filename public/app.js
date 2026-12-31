@@ -791,6 +791,17 @@
     }
 
 
+    // Quincenas que tienen registros, de la más reciente a la más antigua (para el selector "Otra quincena")
+    function listPayPeriods(entries) {
+        const map = new Map();
+        entries.forEach(e => {
+            if (!e.date) return;
+            const p = getPayPeriodForDate(e.date);
+            if (!map.has(p.start)) map.set(p.start, p);
+        });
+        return Array.from(map.values()).sort((a, b) => b.start.localeCompare(a.start));
+    }
+
     function renderHistory() {
         const filter = document.getElementById('filter-period').value;
         let allEntries = [...state.entries];
@@ -812,6 +823,22 @@
             const period = getCurrentPayPeriod();
             entries = allEntries.filter(e => e.date >= period.start && e.date <= period.end);
             filterLabel = `Quincena: ${period.label} (se paga ${formatDate(period.payDate)})`;
+        } else if (filter === 'pastq') {
+            // Elegir cualquier quincena con registros
+            const periods = listPayPeriods(allEntries);
+            const selQ = document.getElementById('filter-quincena');
+            const previa = selQ.value;
+            selQ.innerHTML = periods.map(p => `<option value="${p.start}">${p.label} · se paga ${formatDate(p.payDate)}</option>`).join('');
+            if (periods.length === 0) {
+                filterLabel = 'Todavía no hay quincenas con registros';
+            } else {
+                const actual = getCurrentPayPeriod();
+                const porDefecto = (periods.find(p => p.start < actual.start) || periods[0]).start;
+                selQ.value = periods.some(p => p.start === previa) ? previa : porDefecto;
+                const sel = periods.find(p => p.start === selQ.value);
+                entries = allEntries.filter(e => e.date >= sel.start && e.date <= sel.end);
+                filterLabel = `Quincena: ${sel.label} (se paga ${formatDate(sel.payDate)})`;
+            }
         } else if (filter === 'month') {
             const month = getMonthRange(today);
             entries = allEntries.filter(e => e.date >= month.start && e.date <= month.end);
@@ -822,6 +849,7 @@
         }
 
         entries.sort((a, b) => b.date.localeCompare(a.date));
+        document.getElementById('filter-quincena').style.display = filter === 'pastq' ? '' : 'none';
 
         // Show filter label
         document.getElementById('filter-label').textContent = filterLabel;
@@ -1293,6 +1321,7 @@
 
         // Filter
         document.getElementById('filter-period').addEventListener('change', () => { renderHistory(); });
+        document.getElementById('filter-quincena').addEventListener('change', () => { renderHistory(); });
 
         // Reset today's entry
         document.getElementById('btn-reset-today').addEventListener('click', async () => {

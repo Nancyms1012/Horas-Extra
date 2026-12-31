@@ -1,5 +1,5 @@
 // Service Worker for Overtime Tracker PWA
-const CACHE_NAME = 'overtime-tracker-v10';
+const CACHE_NAME = 'overtime-tracker-v11';
 const ASSETS = [
     '/',
     '/index.html',

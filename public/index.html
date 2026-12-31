@@ -183,10 +183,12 @@
                             <div class="history-controls">
                                 <select id="filter-period" class="select-input">
                                     <option value="biweekly">Quincena actual</option>
+                                    <option value="pastq">Otra quincena…</option>
                                     <option value="week">Esta semana</option>
                                     <option value="month">Este mes</option>
                                     <option value="all">Todos</option>
                                 </select>
+                                <select id="filter-quincena" class="select-input" style="display:none;" aria-label="Elegir quincena"></select>
                                 <button id="btn-add-entry" class="btn btn-primary btn-small">➕ Agregar</button>
                                 <button id="btn-close-period" class="btn btn-secondary btn-small">📋 Cerrar Quincena</button>
                             </div>
